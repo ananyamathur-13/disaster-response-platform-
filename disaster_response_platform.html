@@ -1,0 +1,1761 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ResQNet — AI Disaster Response Platform</title>
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&family=DM+Sans:ital,wght@0,300;0,400;0,500;0,600;1,300&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --red: #E8192C;
+    --red-dark: #B50E1E;
+    --red-light: #FF4D5E;
+    --blue: #0A2463;
+    --blue-mid: #1B5299;
+    --blue-light: #2979D5;
+    --blue-pale: #E8F0FA;
+    --teal: #0DAAAA;
+    --amber: #F59E0B;
+    --green: #10B981;
+    --white: #FFFFFF;
+    --off-white: #F7F9FC;
+    --gray-100: #EEF2F7;
+    --gray-200: #D8E1EE;
+    --gray-400: #8C9BB5;
+    --gray-600: #4A5568;
+    --gray-800: #1E2D45;
+    --text: #111827;
+    --shadow-sm: 0 1px 3px rgba(10,36,99,0.1), 0 1px 2px rgba(10,36,99,0.06);
+    --shadow: 0 4px 16px rgba(10,36,99,0.12), 0 2px 4px rgba(10,36,99,0.08);
+    --shadow-lg: 0 10px 40px rgba(10,36,99,0.18), 0 4px 12px rgba(10,36,99,0.1);
+    --radius: 16px;
+    --radius-sm: 10px;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: #0D1B35;
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ===== LAYOUT NAV ===== */
+  .prototype-nav {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 1000;
+    background: rgba(10,36,99,0.97);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid rgba(255,255,255,0.08);
+    display: flex; align-items: center; gap: 0;
+    padding: 0 24px; height: 56px;
+  }
+  .nav-logo {
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 20px; font-weight: 700;
+    color: white; letter-spacing: 1px;
+    display: flex; align-items: center; gap: 8px;
+    margin-right: 32px;
+  }
+  .nav-logo .pulse-dot {
+    width: 10px; height: 10px; border-radius: 50%;
+    background: var(--red);
+    box-shadow: 0 0 0 3px rgba(232,25,44,0.3);
+    animation: pulse 2s infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { box-shadow: 0 0 0 3px rgba(232,25,44,0.3); }
+    50% { box-shadow: 0 0 0 6px rgba(232,25,44,0.1); }
+  }
+  .nav-tabs { display: flex; gap: 4px; flex: 1; overflow-x: auto; }
+  .nav-tab {
+    padding: 6px 14px; border-radius: 8px; border: none;
+    background: transparent; color: rgba(255,255,255,0.5);
+    font-family: 'DM Sans', sans-serif; font-size: 13px; font-weight: 500;
+    cursor: pointer; white-space: nowrap; transition: all 0.2s;
+    display: flex; align-items: center; gap: 6px;
+  }
+  .nav-tab:hover { background: rgba(255,255,255,0.08); color: white; }
+  .nav-tab.active { background: rgba(41,121,213,0.25); color: white; }
+  .nav-tab .badge {
+    font-size: 10px; background: var(--red); color: white;
+    padding: 1px 5px; border-radius: 10px;
+  }
+  .nav-live {
+    display: flex; align-items: center; gap: 6px;
+    font-family: 'JetBrains Mono', monospace; font-size: 11px;
+    color: var(--green); margin-left: auto;
+  }
+  .nav-live::before {
+    content: ''; width: 7px; height: 7px; border-radius: 50%;
+    background: var(--green); animation: pulse 1.5s infinite;
+  }
+
+  /* ===== SCREEN WRAPPER ===== */
+  .screens-container {
+    padding-top: 56px;
+    display: none;
+  }
+  .screens-container.active { display: block; }
+
+  /* ===== MOBILE FRAME ===== */
+  .mobile-section {
+    background: linear-gradient(135deg, #0D1B35 0%, #0A2463 100%);
+    padding: 48px 24px; min-height: 100vh;
+  }
+  .mobile-grid {
+    display: flex; gap: 32px; justify-content: center;
+    flex-wrap: wrap; max-width: 1400px; margin: 0 auto;
+  }
+  .mobile-frame {
+    width: 360px; background: #f0f4f8;
+    border-radius: 40px; overflow: hidden;
+    box-shadow: 0 30px 80px rgba(0,0,0,0.5), 0 0 0 10px #1a2744, 0 0 0 12px #0a1530;
+    position: relative; flex-shrink: 0;
+  }
+  .mobile-statusbar {
+    background: var(--blue); color: white;
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 10px 20px 6px; font-size: 12px; font-weight: 600;
+  }
+  .section-label {
+    font-family: 'Rajdhani', sans-serif; font-size: 11px; font-weight: 700;
+    letter-spacing: 2px; text-transform: uppercase;
+    color: rgba(255,255,255,0.4); margin-bottom: 16px; text-align: center;
+  }
+
+  /* ===== SCREEN: CITIZEN HOME ===== */
+  .citizen-home { background: #F0F5FF; }
+  .ch-header {
+    background: linear-gradient(160deg, #0A2463 0%, #1B5299 100%);
+    padding: 16px 20px 24px; color: white;
+  }
+  .ch-header-top {
+    display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;
+  }
+  .ch-greeting { font-size: 13px; opacity: 0.7; }
+  .ch-name { font-family: 'Rajdhani', sans-serif; font-size: 22px; font-weight: 700; }
+  .ch-notif {
+    width: 36px; height: 36px; border-radius: 50%;
+    background: rgba(255,255,255,0.12); display: flex; align-items: center; justify-content: center;
+    position: relative; cursor: pointer;
+  }
+  .ch-notif::after {
+    content: '3'; position: absolute; top: -2px; right: -2px;
+    background: var(--red); color: white; font-size: 9px; font-weight: 700;
+    width: 16px; height: 16px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .ch-location {
+    display: flex; align-items: center; gap: 6px;
+    font-size: 12px; opacity: 0.8; margin-top: 4px;
+  }
+  .sos-btn {
+    margin: -20px 20px 0;
+    background: linear-gradient(135deg, #E8192C 0%, #B50E1E 100%);
+    border-radius: 20px; padding: 18px 20px;
+    display: flex; align-items: center; gap: 16px;
+    box-shadow: 0 8px 24px rgba(232,25,44,0.45);
+    cursor: pointer; position: relative; overflow: hidden;
+  }
+  .sos-btn::before {
+    content: ''; position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+    background: radial-gradient(circle at 30% 50%, rgba(255,255,255,0.15), transparent);
+  }
+  .sos-circle {
+    width: 56px; height: 56px; border-radius: 50%;
+    background: rgba(255,255,255,0.2);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 26px; flex-shrink: 0;
+    border: 2px solid rgba(255,255,255,0.4);
+    animation: sosPulse 2s infinite;
+  }
+  @keyframes sosPulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(255,255,255,0.3); }
+    50% { box-shadow: 0 0 0 10px rgba(255,255,255,0); }
+  }
+  .sos-text { color: white; }
+  .sos-label { font-family: 'Rajdhani', sans-serif; font-size: 24px; font-weight: 700; letter-spacing: 2px; }
+  .sos-sub { font-size: 12px; opacity: 0.85; margin-top: 2px; }
+  .quick-actions {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+    padding: 16px 16px 0;
+  }
+  .qa-card {
+    background: white; border-radius: 14px; padding: 14px;
+    display: flex; flex-direction: column; gap: 8px;
+    box-shadow: var(--shadow-sm); cursor: pointer;
+    transition: transform 0.15s; border: 1px solid var(--gray-100);
+  }
+  .qa-card:hover { transform: translateY(-2px); }
+  .qa-icon { font-size: 22px; }
+  .qa-title { font-size: 13px; font-weight: 600; color: var(--blue); }
+  .qa-sub { font-size: 11px; color: var(--gray-400); }
+  .map-preview {
+    margin: 14px 16px 0;
+    background: #C8D8E8; border-radius: 14px; overflow: hidden;
+    height: 130px; position: relative;
+  }
+  .map-bg {
+    width: 100%; height: 100%;
+    background: linear-gradient(135deg, #b8cfe0 0%, #c5d8e8 30%, #aec8d8 60%, #b5cedf 100%);
+    position: absolute;
+  }
+  .map-roads {
+    position: absolute; width: 100%; height: 100%;
+  }
+  .map-label {
+    position: absolute; top: 10px; left: 14px;
+    background: white; padding: 4px 10px; border-radius: 8px;
+    font-size: 11px; font-weight: 600; color: var(--blue);
+    box-shadow: var(--shadow-sm);
+    display: flex; align-items: center; gap: 5px;
+  }
+  .shelter-pin {
+    position: absolute; width: 28px; height: 28px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px; box-shadow: var(--shadow);
+  }
+  .pin-green { background: var(--green); }
+  .pin-amber { background: var(--amber); }
+  .pin-red { background: var(--red); }
+  .map-legend {
+    position: absolute; bottom: 8px; right: 10px;
+    display: flex; gap: 8px;
+  }
+  .legend-item {
+    display: flex; align-items: center; gap: 4px;
+    background: rgba(255,255,255,0.9); padding: 3px 7px; border-radius: 6px;
+    font-size: 9px; font-weight: 600; color: var(--blue);
+  }
+  .legend-dot { width: 7px; height: 7px; border-radius: 50%; }
+  .alerts-section { padding: 14px 16px 20px; }
+  .alerts-title {
+    font-family: 'Rajdhani', sans-serif; font-size: 15px; font-weight: 700;
+    color: var(--blue); margin-bottom: 10px;
+    display: flex; align-items: center; gap: 6px;
+  }
+  .alert-card {
+    background: white; border-radius: 12px; padding: 12px 14px;
+    margin-bottom: 8px; display: flex; gap: 10px; align-items: flex-start;
+    border-left: 3px solid var(--red); box-shadow: var(--shadow-sm);
+  }
+  .alert-icon { font-size: 18px; flex-shrink: 0; margin-top: 1px; }
+  .alert-msg { font-size: 12px; font-weight: 500; color: var(--gray-800); line-height: 1.4; }
+  .alert-time { font-size: 10px; color: var(--gray-400); margin-top: 2px; }
+
+  /* ===== SCREEN: REPORT EMERGENCY ===== */
+  .report-screen { background: #F0F5FF; }
+  .rs-header {
+    background: linear-gradient(160deg, #0A2463, #1B5299);
+    padding: 16px 20px; color: white;
+    display: flex; align-items: center; gap: 12px;
+  }
+  .back-btn {
+    width: 32px; height: 32px; border-radius: 50%;
+    background: rgba(255,255,255,0.15); display: flex; align-items: center; justify-content: center;
+    cursor: pointer; font-size: 16px;
+  }
+  .rs-title { font-family: 'Rajdhani', sans-serif; font-size: 20px; font-weight: 700; }
+  .rs-body { padding: 16px; }
+  .ai-detected {
+    background: linear-gradient(135deg, #0A2463, #1B5299);
+    border-radius: 14px; padding: 12px 14px; margin-bottom: 14px;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .ai-badge {
+    background: var(--teal); color: white; font-size: 9px; font-weight: 700;
+    padding: 3px 7px; border-radius: 5px; letter-spacing: 1px; flex-shrink: 0;
+  }
+  .ai-text { color: white; font-size: 12px; line-height: 1.4; }
+  .ai-conf { color: rgba(255,255,255,0.6); font-size: 10px; margin-top: 2px; }
+  .form-group { margin-bottom: 12px; }
+  .form-label {
+    font-size: 11px; font-weight: 600; color: var(--gray-600);
+    text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 5px;
+    display: block;
+  }
+  .form-input {
+    width: 100%; background: white; border: 1.5px solid var(--gray-200);
+    border-radius: 10px; padding: 11px 13px; font-size: 13px;
+    color: var(--gray-800); resize: none; outline: none;
+    font-family: 'DM Sans', sans-serif;
+  }
+  .form-input:focus { border-color: var(--blue-light); }
+  .media-upload {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
+  }
+  .upload-btn {
+    background: white; border: 1.5px dashed var(--gray-200);
+    border-radius: 10px; padding: 12px 8px;
+    display: flex; flex-direction: column; align-items: center; gap: 5px;
+    cursor: pointer; transition: all 0.2s;
+  }
+  .upload-btn:hover { border-color: var(--blue-light); background: var(--blue-pale); }
+  .upload-icon { font-size: 20px; }
+  .upload-label { font-size: 10px; font-weight: 600; color: var(--gray-600); }
+  .detected-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .detected-field {
+    background: white; border-radius: 10px; padding: 10px 12px;
+    border: 1.5px solid var(--gray-100);
+  }
+  .df-label { font-size: 10px; color: var(--gray-400); font-weight: 600; text-transform: uppercase; }
+  .df-value { font-size: 13px; font-weight: 600; color: var(--blue); margin-top: 2px; }
+  .df-auto {
+    font-size: 9px; color: var(--teal); font-weight: 700;
+    letter-spacing: 0.5px; display: flex; align-items: center; gap: 3px; margin-top: 2px;
+  }
+  .urgency-high { color: var(--red) !important; }
+  .submit-btn {
+    width: 100%; background: linear-gradient(135deg, var(--red), var(--red-dark));
+    color: white; border: none; border-radius: 12px; padding: 15px;
+    font-family: 'Rajdhani', sans-serif; font-size: 18px; font-weight: 700;
+    letter-spacing: 1px; cursor: pointer; margin-top: 4px;
+    box-shadow: 0 4px 16px rgba(232,25,44,0.35);
+  }
+
+  /* ===== SCREEN: REQUEST TRACKING ===== */
+  .track-screen { background: #F0F5FF; }
+  .track-header {
+    background: linear-gradient(160deg, #0A2463, #1B5299);
+    padding: 16px 20px 20px; color: white;
+  }
+  .track-id { font-size: 11px; opacity: 0.6; font-family: 'JetBrains Mono', monospace; }
+  .track-title { font-family: 'Rajdhani', sans-serif; font-size: 20px; font-weight: 700; margin-top: 2px; }
+  .track-status-banner {
+    margin: -16px 16px 0;
+    background: white; border-radius: 14px; padding: 14px 16px;
+    box-shadow: var(--shadow);
+  }
+  .status-row {
+    display: flex; justify-content: space-between; margin-bottom: 12px;
+    align-items: center;
+  }
+  .status-current {
+    display: flex; align-items: center; gap: 8px;
+    font-weight: 600; font-size: 14px; color: var(--blue);
+  }
+  .status-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--green); animation: pulse 1.5s infinite; }
+  .eta-badge {
+    background: var(--blue-pale); color: var(--blue);
+    padding: 4px 10px; border-radius: 8px;
+    font-size: 12px; font-weight: 600;
+  }
+  .status-progress { display: flex; align-items: center; gap: 0; }
+  .sp-step {
+    display: flex; flex-direction: column; align-items: center; flex: 1;
+  }
+  .sp-dot {
+    width: 20px; height: 20px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 10px; font-weight: 700;
+    z-index: 1;
+  }
+  .sp-dot.done { background: var(--green); color: white; }
+  .sp-dot.active { background: var(--blue-light); color: white; animation: pulse 2s infinite; }
+  .sp-dot.pending { background: var(--gray-200); color: var(--gray-400); }
+  .sp-line { height: 2px; flex: 1; background: var(--gray-200); margin-top: -11px; }
+  .sp-line.done { background: var(--green); }
+  .sp-label { font-size: 9px; color: var(--gray-400); margin-top: 4px; text-align: center; font-weight: 500; }
+  .sp-label.done { color: var(--green); font-weight: 600; }
+  .sp-label.active { color: var(--blue); font-weight: 600; }
+  .track-map {
+    margin: 14px 16px 0;
+    height: 160px; background: #C8D8E8; border-radius: 14px;
+    position: relative; overflow: hidden;
+  }
+  .responder-marker {
+    position: absolute; background: var(--blue); color: white;
+    padding: 5px 10px; border-radius: 8px; font-size: 11px; font-weight: 600;
+    display: flex; align-items: center; gap: 4px;
+    box-shadow: var(--shadow);
+  }
+  .you-marker {
+    position: absolute; width: 24px; height: 24px; border-radius: 50%;
+    background: var(--red); border: 3px solid white;
+    box-shadow: 0 0 0 4px rgba(232,25,44,0.2);
+  }
+  .route-line {
+    position: absolute; height: 2px; background: var(--blue-light);
+    transform-origin: left center;
+    box-shadow: 0 0 6px rgba(41,121,213,0.5);
+  }
+  .track-info { padding: 14px 16px 20px; }
+  .responder-card {
+    background: white; border-radius: 12px; padding: 12px 14px;
+    display: flex; align-items: center; gap: 12px;
+    box-shadow: var(--shadow-sm); margin-bottom: 12px;
+  }
+  .responder-avatar {
+    width: 44px; height: 44px; border-radius: 50%;
+    background: linear-gradient(135deg, var(--blue-light), var(--blue));
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px; flex-shrink: 0;
+  }
+  .responder-name { font-weight: 600; font-size: 14px; color: var(--blue); }
+  .responder-role { font-size: 11px; color: var(--gray-400); }
+  .responder-contact {
+    margin-left: auto; background: var(--blue-pale);
+    width: 36px; height: 36px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 16px; cursor: pointer;
+  }
+
+  /* ===== VOLUNTEER SCREEN ===== */
+  .vol-screen { background: #F0F5FF; }
+  .vol-header {
+    background: linear-gradient(160deg, #0D2B5C, #1B5299);
+    padding: 16px 20px; color: white;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .vol-title-area {}
+  .vol-role { font-size: 11px; opacity: 0.6; text-transform: uppercase; letter-spacing: 1px; }
+  .vol-name { font-family: 'Rajdhani', sans-serif; font-size: 20px; font-weight: 700; }
+  .vol-stats { display: flex; gap: 10px; }
+  .vol-stat { text-align: center; }
+  .vol-stat-n { font-family: 'Rajdhani', sans-serif; font-size: 22px; font-weight: 700; }
+  .vol-stat-l { font-size: 10px; opacity: 0.6; }
+  .vol-tabs {
+    background: white; display: flex; border-bottom: 1px solid var(--gray-200);
+  }
+  .vol-tab {
+    flex: 1; padding: 12px; text-align: center;
+    font-size: 12px; font-weight: 600; color: var(--gray-400); cursor: pointer;
+    border-bottom: 2px solid transparent;
+  }
+  .vol-tab.active { color: var(--blue); border-bottom-color: var(--blue); }
+  .task-list { padding: 12px 12px; }
+  .task-card {
+    background: white; border-radius: 14px; padding: 14px;
+    margin-bottom: 10px; box-shadow: var(--shadow-sm);
+    border-left: 4px solid var(--red);
+  }
+  .task-card.medium { border-left-color: var(--amber); }
+  .task-card.low { border-left-color: var(--green); }
+  .task-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px; }
+  .task-type-icon { font-size: 20px; }
+  .task-urgency {
+    font-size: 10px; font-weight: 700; padding: 3px 8px; border-radius: 6px;
+    letter-spacing: 0.5px;
+  }
+  .urgency-critical { background: rgba(232,25,44,0.1); color: var(--red); }
+  .urgency-medium { background: rgba(245,158,11,0.1); color: var(--amber); }
+  .urgency-low { background: rgba(16,185,129,0.1); color: var(--green); }
+  .task-title { font-weight: 600; font-size: 14px; color: var(--blue); margin-bottom: 4px; }
+  .task-loc { font-size: 12px; color: var(--gray-400); display: flex; align-items: center; gap: 4px; }
+  .task-meta { display: flex; gap: 8px; margin: 8px 0; }
+  .task-tag {
+    font-size: 10px; font-weight: 600; padding: 2px 8px; border-radius: 6px;
+    background: var(--blue-pale); color: var(--blue);
+  }
+  .accept-btn {
+    width: 100%; background: linear-gradient(135deg, var(--blue-light), var(--blue));
+    color: white; border: none; border-radius: 10px; padding: 10px;
+    font-family: 'Rajdhani', sans-serif; font-size: 15px; font-weight: 700;
+    cursor: pointer; letter-spacing: 0.5px;
+  }
+
+  /* ===== WEB SCREENS ===== */
+  .web-section {
+    background: linear-gradient(135deg, #060D1F 0%, #0A1530 100%);
+    padding: 40px 24px; min-height: 100vh;
+  }
+  .web-frame {
+    background: #F0F4F8; border-radius: 16px; overflow: hidden;
+    box-shadow: 0 30px 80px rgba(0,0,0,0.5);
+    max-width: 1280px; margin: 0 auto 40px;
+  }
+  .web-titlebar {
+    background: #1A2744; height: 36px;
+    display: flex; align-items: center; padding: 0 16px; gap: 8px;
+  }
+  .wb-dot { width: 12px; height: 12px; border-radius: 50%; }
+  .wb-url {
+    background: rgba(255,255,255,0.08); border-radius: 6px;
+    padding: 4px 16px; color: rgba(255,255,255,0.4); font-size: 11px;
+    font-family: 'JetBrains Mono', monospace; margin-left: 8px;
+  }
+
+  /* ===== RESPONDER DASHBOARD ===== */
+  .resp-layout { display: flex; height: 620px; }
+  .resp-sidebar {
+    width: 280px; background: #0A2463; color: white;
+    display: flex; flex-direction: column; flex-shrink: 0;
+    overflow-y: auto;
+  }
+  .resp-sidebar-header {
+    padding: 16px; border-bottom: 1px solid rgba(255,255,255,0.08);
+    display: flex; align-items: center; gap: 10px;
+  }
+  .resp-sidebar-title {
+    font-family: 'Rajdhani', sans-serif; font-size: 16px; font-weight: 700;
+  }
+  .resp-sidebar-sub { font-size: 11px; opacity: 0.5; }
+  .sidebar-tasks { padding: 10px; flex: 1; }
+  .sidebar-task {
+    background: rgba(255,255,255,0.06); border-radius: 10px; padding: 11px;
+    margin-bottom: 8px; cursor: pointer; border-left: 3px solid var(--red);
+    transition: background 0.15s;
+  }
+  .sidebar-task:hover { background: rgba(255,255,255,0.1); }
+  .sidebar-task.amber { border-left-color: var(--amber); }
+  .sidebar-task.green { border-left-color: var(--green); }
+  .st-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+  .st-title { font-size: 13px; font-weight: 600; color: white; }
+  .st-badge {
+    font-size: 9px; font-weight: 700; padding: 2px 6px; border-radius: 4px;
+    background: rgba(232,25,44,0.2); color: var(--red-light);
+  }
+  .st-badge.amb { background: rgba(245,158,11,0.2); color: var(--amber); }
+  .st-badge.grn { background: rgba(16,185,129,0.2); color: var(--green); }
+  .st-loc { font-size: 11px; opacity: 0.5; display: flex; align-items: center; gap: 4px; }
+  .st-meta { display: flex; gap: 6px; margin-top: 6px; }
+  .st-tag {
+    font-size: 9px; padding: 2px 6px; border-radius: 4px;
+    background: rgba(255,255,255,0.08); color: rgba(255,255,255,0.6); font-weight: 500;
+  }
+  .resp-main { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+  .resp-topbar {
+    background: #1E2D45; padding: 12px 18px;
+    display: flex; align-items: center; gap: 12px;
+    border-bottom: 1px solid rgba(255,255,255,0.05);
+  }
+  .resp-topbar-title {
+    font-family: 'Rajdhani', sans-serif; color: white;
+    font-size: 16px; font-weight: 700; margin-right: auto;
+  }
+  .resp-map-area {
+    flex: 1; background: linear-gradient(135deg, #b8d0e0 0%, #c5d8e8 100%);
+    position: relative; overflow: hidden;
+  }
+  .resp-map-roads { position: absolute; width: 100%; height: 100%; }
+  /* SVG Roads inline */
+  .map-overlay-panel {
+    position: absolute; top: 12px; right: 12px; bottom: 12px;
+    width: 200px; display: flex; flex-direction: column; gap: 8px;
+  }
+  .map-panel-card {
+    background: rgba(255,255,255,0.95); border-radius: 12px; padding: 12px;
+    box-shadow: var(--shadow);
+  }
+  .mpc-title {
+    font-size: 11px; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 0.5px; color: var(--blue); margin-bottom: 8px;
+  }
+  .route-item {
+    display: flex; align-items: center; gap: 8px; padding: 6px 0;
+    border-bottom: 1px solid var(--gray-100); font-size: 12px; color: var(--gray-800);
+  }
+  .route-item:last-child { border-bottom: none; }
+  .route-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .route-safe { background: var(--green); }
+  .route-blocked { background: var(--red); }
+  .route-caution { background: var(--amber); }
+  .nav-panel {
+    background: var(--blue); padding: 12px 16px; color: white;
+    display: flex; align-items: center; gap: 12px;
+  }
+  .nav-turn { font-size: 24px; }
+  .nav-instruction { font-size: 13px; font-weight: 500; }
+  .nav-dist { font-size: 11px; opacity: 0.6; }
+  .nav-eta-box { margin-left: auto; text-align: right; }
+  .nav-eta-time { font-family: 'Rajdhani', sans-serif; font-size: 20px; font-weight: 700; }
+  .nav-eta-label { font-size: 10px; opacity: 0.6; }
+  .action-btns { display: flex; gap: 8px; }
+  .action-btn {
+    padding: 6px 12px; border-radius: 8px; border: none;
+    font-size: 12px; font-weight: 600; cursor: pointer;
+    font-family: 'DM Sans', sans-serif;
+  }
+  .action-btn.primary { background: var(--green); color: white; }
+  .action-btn.secondary { background: rgba(255,255,255,0.1); color: white; }
+
+  /* ===== ADMIN DASHBOARD ===== */
+  .admin-layout { display: flex; height: 680px; }
+  .admin-sidebar {
+    width: 200px; background: #060D1F; color: white;
+    display: flex; flex-direction: column; flex-shrink: 0;
+  }
+  .admin-logo {
+    padding: 16px;
+    font-family: 'Rajdhani', sans-serif; font-size: 18px; font-weight: 700;
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+    display: flex; align-items: center; gap: 8px;
+  }
+  .admin-nav { padding: 10px; flex: 1; }
+  .admin-nav-item {
+    display: flex; align-items: center; gap: 9px;
+    padding: 9px 10px; border-radius: 8px; cursor: pointer;
+    font-size: 13px; color: rgba(255,255,255,0.5); transition: all 0.15s;
+    margin-bottom: 2px;
+  }
+  .admin-nav-item:hover { background: rgba(255,255,255,0.06); color: white; }
+  .admin-nav-item.active { background: rgba(41,121,213,0.2); color: white; }
+  .admin-nav-icon { font-size: 16px; width: 20px; text-align: center; }
+  .admin-main { flex: 1; overflow-y: auto; background: #0D1B35; }
+  .admin-topbar {
+    background: #0A1528; padding: 14px 20px;
+    display: flex; align-items: center; gap: 12px;
+    border-bottom: 1px solid rgba(255,255,255,0.05);
+    position: sticky; top: 0; z-index: 10;
+  }
+  .admin-topbar-title {
+    font-family: 'Rajdhani', sans-serif; color: white; font-size: 18px; font-weight: 700;
+  }
+  .status-chip {
+    display: flex; align-items: center; gap: 5px;
+    background: rgba(16,185,129,0.12); color: var(--green);
+    padding: 4px 10px; border-radius: 20px; font-size: 11px; font-weight: 600;
+  }
+  .status-chip::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--green); animation: pulse 1.5s infinite; }
+  .admin-content { padding: 20px; }
+  .stats-grid {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 18px;
+  }
+  .stat-card {
+    background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 14px; padding: 16px;
+  }
+  .stat-icon { font-size: 22px; margin-bottom: 8px; }
+  .stat-value {
+    font-family: 'Rajdhani', sans-serif; font-size: 32px; font-weight: 700; color: white; line-height: 1;
+  }
+  .stat-label { font-size: 11px; color: rgba(255,255,255,0.4); margin-top: 4px; }
+  .stat-change { font-size: 11px; margin-top: 6px; }
+  .stat-up { color: var(--green); }
+  .stat-down { color: var(--red-light); }
+  .admin-grid { display: grid; grid-template-columns: 1fr 340px; gap: 16px; }
+  .admin-map {
+    background: linear-gradient(135deg, #1a3a5c 0%, #1e4a6e 100%);
+    border-radius: 14px; overflow: hidden; position: relative;
+    height: 320px;
+  }
+  .admin-map-inner {
+    width: 100%; height: 100%;
+    background: linear-gradient(135deg, #1a3060 0%, #1e3a70 50%, #152850 100%);
+    position: relative;
+  }
+  .admin-map-title {
+    position: absolute; top: 12px; left: 12px;
+    background: rgba(10,36,99,0.85); color: white;
+    padding: 6px 12px; border-radius: 8px; font-size: 12px; font-weight: 600;
+    display: flex; align-items: center; gap: 6px;
+  }
+  .incident-pin {
+    position: absolute; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 12px; cursor: pointer; transition: transform 0.2s;
+  }
+  .incident-pin:hover { transform: scale(1.2); }
+  .responder-pin-admin {
+    position: absolute; background: var(--teal); color: white;
+    border-radius: 8px; padding: 4px 8px; font-size: 10px; font-weight: 700;
+    display: flex; align-items: center; gap: 4px;
+    box-shadow: var(--shadow);
+  }
+  .shelter-pin-admin {
+    position: absolute; background: var(--green); color: white;
+    border-radius: 8px; padding: 4px 8px; font-size: 10px; font-weight: 700;
+    display: flex; align-items: center; gap: 4px;
+  }
+  .blocked-route {
+    position: absolute; height: 3px; background: var(--red);
+    opacity: 0.8;
+  }
+  .safe-route {
+    position: absolute; height: 2px; background: var(--green);
+    opacity: 0.6;
+  }
+  .admin-map-legend {
+    position: absolute; bottom: 12px; left: 12px;
+    display: flex; gap: 6px; flex-wrap: wrap;
+  }
+  .aml-item {
+    display: flex; align-items: center; gap: 5px;
+    background: rgba(0,0,0,0.6); color: white;
+    padding: 4px 8px; border-radius: 6px; font-size: 10px; font-weight: 600;
+  }
+  .aml-dot { width: 8px; height: 8px; border-radius: 50%; }
+  .right-panel { display: flex; flex-direction: column; gap: 14px; }
+  .resource-card {
+    background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 14px; padding: 14px;
+  }
+  .rc-title {
+    font-family: 'Rajdhani', sans-serif; font-size: 14px; font-weight: 700;
+    color: white; margin-bottom: 12px; display: flex; align-items: center; gap: 8px;
+  }
+  .resource-item {
+    display: flex; align-items: center; gap: 10px; padding: 8px 0;
+    border-bottom: 1px solid rgba(255,255,255,0.04);
+  }
+  .resource-item:last-child { border-bottom: none; }
+  .ri-icon { font-size: 18px; width: 24px; text-align: center; }
+  .ri-name { font-size: 12px; color: rgba(255,255,255,0.7); flex: 1; }
+  .ri-count { font-family: 'Rajdhani', sans-serif; font-size: 18px; font-weight: 700; color: white; }
+  .ri-avail { font-size: 10px; color: rgba(255,255,255,0.3); }
+  .ri-bar { height: 4px; background: rgba(255,255,255,0.08); border-radius: 2px; margin-top: 4px; }
+  .ri-fill { height: 4px; border-radius: 2px; background: var(--green); }
+  .ri-fill.low { background: var(--red); }
+  .ri-fill.med { background: var(--amber); }
+  .controls-card {
+    background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 14px; padding: 14px;
+  }
+  .ctrl-btn {
+    width: 100%; padding: 9px 14px; border-radius: 8px; border: none;
+    font-family: 'DM Sans', sans-serif; font-size: 12px; font-weight: 600;
+    cursor: pointer; margin-bottom: 6px; display: flex; align-items: center; gap: 8px;
+    transition: all 0.15s;
+  }
+  .ctrl-btn:last-child { margin-bottom: 0; }
+  .ctrl-btn.blue { background: rgba(41,121,213,0.2); color: #6BA3F5; }
+  .ctrl-btn.blue:hover { background: rgba(41,121,213,0.35); }
+  .ctrl-btn.amber { background: rgba(245,158,11,0.15); color: #FBB540; }
+  .ctrl-btn.red { background: rgba(232,25,44,0.15); color: #FF6B7A; }
+  .ctrl-btn.green { background: rgba(16,185,129,0.15); color: #4ADE80; }
+  .chart-area {
+    background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 14px; padding: 16px; margin-top: 16px;
+  }
+  .chart-title {
+    font-family: 'Rajdhani', sans-serif; font-size: 14px; font-weight: 700;
+    color: white; margin-bottom: 14px;
+  }
+  .chart-bars { display: flex; gap: 8px; align-items: flex-end; height: 80px; }
+  .chart-bar-group { flex: 1; display: flex; gap: 3px; align-items: flex-end; }
+  .chart-bar {
+    flex: 1; border-radius: 4px 4px 0 0; min-height: 6px;
+    transition: opacity 0.2s;
+  }
+  .chart-bar:hover { opacity: 0.8; }
+  .chart-labels { display: flex; gap: 8px; margin-top: 6px; }
+  .chart-label { flex: 1; font-size: 9px; text-align: center; color: rgba(255,255,255,0.3); }
+  .heatmap-grid {
+    display: grid; grid-template-columns: repeat(10, 1fr); gap: 3px;
+    margin-top: 6px;
+  }
+  .hm-cell { height: 20px; border-radius: 3px; }
+
+  /* ===== AI FEEDBACK SCREEN ===== */
+  .ai-web-layout { padding: 20px; background: #0D1B35; }
+  .ai-topbar {
+    display: flex; align-items: center; gap: 12px; margin-bottom: 20px;
+    padding: 14px 20px;
+    background: rgba(255,255,255,0.03); border-radius: 14px;
+    border: 1px solid rgba(255,255,255,0.06);
+  }
+  .ai-topbar-icon { font-size: 24px; }
+  .ai-topbar-title {
+    font-family: 'Rajdhani', sans-serif; font-size: 18px; font-weight: 700; color: white;
+  }
+  .ai-topbar-sub { font-size: 12px; color: rgba(255,255,255,0.4); }
+  .processing-banner {
+    background: linear-gradient(135deg, rgba(13,170,170,0.1), rgba(41,121,213,0.1));
+    border: 1px solid rgba(13,170,170,0.2); border-radius: 12px; padding: 14px 16px;
+    margin-left: auto; display: flex; align-items: center; gap: 8px;
+  }
+  .proc-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--teal); animation: pulse 1s infinite; }
+  .proc-text { font-size: 12px; color: var(--teal); font-weight: 600; }
+  .ai-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
+  .ai-report-card {
+    background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 14px; overflow: hidden;
+  }
+  .arc-header {
+    background: rgba(255,255,255,0.03); padding: 12px 14px;
+    border-bottom: 1px solid rgba(255,255,255,0.04);
+    display: flex; align-items: center; gap: 8px;
+  }
+  .arc-id { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: rgba(255,255,255,0.3); }
+  .arc-status-badge {
+    margin-left: auto; font-size: 10px; font-weight: 700; padding: 3px 8px; border-radius: 6px;
+  }
+  .status-new { background: rgba(41,121,213,0.15); color: #6BA3F5; }
+  .status-processing { background: rgba(13,170,170,0.15); color: var(--teal); }
+  .status-verified { background: rgba(16,185,129,0.15); color: var(--green); }
+  .arc-body { padding: 14px; }
+  .raw-report {
+    background: rgba(0,0,0,0.2); border-radius: 8px; padding: 10px;
+    font-size: 12px; color: rgba(255,255,255,0.7); line-height: 1.5;
+    margin-bottom: 12px; font-style: italic;
+  }
+  .nlp-extractions { display: flex; flex-direction: column; gap: 8px; }
+  .nlp-row {
+    display: flex; align-items: center; gap: 8px;
+  }
+  .nlp-label { font-size: 10px; color: rgba(255,255,255,0.35); width: 70px; flex-shrink: 0; text-transform: uppercase; letter-spacing: 0.5px; }
+  .nlp-value { font-size: 13px; font-weight: 600; color: white; }
+  .nlp-tag {
+    padding: 2px 8px; border-radius: 6px; font-size: 11px; font-weight: 600;
+  }
+  .tag-rescue { background: rgba(232,25,44,0.2); color: #FF7F8A; }
+  .tag-medical { background: rgba(245,158,11,0.2); color: #FBB540; }
+  .tag-food { background: rgba(16,185,129,0.2); color: #4ADE80; }
+  .tag-critical { background: rgba(232,25,44,0.15); color: #FF6B7A; }
+  .tag-moderate { background: rgba(245,158,11,0.15); color: #FBB540; }
+  .conf-bar-wrap { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+  .conf-label { font-size: 10px; color: rgba(255,255,255,0.35); }
+  .conf-bar { flex: 1; height: 5px; background: rgba(255,255,255,0.08); border-radius: 3px; }
+  .conf-fill { height: 5px; border-radius: 3px; }
+  .conf-high { background: linear-gradient(90deg, var(--teal), var(--green)); }
+  .conf-med { background: linear-gradient(90deg, var(--amber), #F59E0B); }
+  .conf-pct { font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 600; color: white; }
+  .override-section { padding: 10px 14px 14px; border-top: 1px solid rgba(255,255,255,0.04); }
+  .override-title { font-size: 10px; color: rgba(255,255,255,0.3); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px; }
+  .override-btns { display: flex; gap: 6px; }
+  .ov-btn {
+    flex: 1; padding: 7px; border-radius: 8px; border: none; cursor: pointer;
+    font-size: 11px; font-weight: 600; font-family: 'DM Sans', sans-serif;
+    transition: all 0.15s;
+  }
+  .ov-approve { background: rgba(16,185,129,0.15); color: var(--green); }
+  .ov-approve:hover { background: rgba(16,185,129,0.25); }
+  .ov-reject { background: rgba(232,25,44,0.1); color: #FF6B7A; }
+  .ov-reject:hover { background: rgba(232,25,44,0.2); }
+  .ov-edit { background: rgba(255,255,255,0.06); color: rgba(255,255,255,0.5); }
+  .flow-section { margin-top: 28px; }
+  .flow-title {
+    font-family: 'Rajdhani', sans-serif; font-size: 16px; font-weight: 700;
+    color: white; margin-bottom: 16px; text-align: center;
+  }
+  .flow-pipeline {
+    display: flex; align-items: center; gap: 0;
+    background: rgba(255,255,255,0.03); border-radius: 14px; padding: 16px;
+    border: 1px solid rgba(255,255,255,0.06); overflow-x: auto;
+  }
+  .flow-step {
+    display: flex; flex-direction: column; align-items: center; gap: 6px;
+    padding: 12px 16px; flex-shrink: 0;
+  }
+  .flow-icon {
+    width: 44px; height: 44px; border-radius: 12px;
+    display: flex; align-items: center; justify-content: center; font-size: 20px;
+  }
+  .fi-red { background: rgba(232,25,44,0.15); }
+  .fi-blue { background: rgba(41,121,213,0.15); }
+  .fi-teal { background: rgba(13,170,170,0.15); }
+  .fi-amber { background: rgba(245,158,11,0.15); }
+  .fi-green { background: rgba(16,185,129,0.15); }
+  .flow-name { font-size: 11px; font-weight: 600; color: rgba(255,255,255,0.6); text-align: center; }
+  .flow-arrow {
+    font-size: 18px; color: rgba(255,255,255,0.2); flex-shrink: 0; padding: 0 4px;
+  }
+  .flow-step-active .flow-icon { box-shadow: 0 0 20px rgba(13,170,170,0.3); }
+  .flow-step-active .flow-name { color: var(--teal); }
+
+  /* ===== NOTIFICATIONS PANEL ===== */
+  .notif-overlay {
+    position: fixed; top: 56px; right: 20px; width: 320px; z-index: 900;
+    background: #1A2744; border-radius: 14px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+    border: 1px solid rgba(255,255,255,0.08);
+    overflow: hidden; display: none;
+  }
+  .notif-overlay.show { display: block; animation: slideDown 0.2s ease; }
+  @keyframes slideDown { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }
+  .notif-header {
+    padding: 14px 16px; display: flex; justify-content: space-between; align-items: center;
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+  }
+  .notif-title { font-family: 'Rajdhani', sans-serif; font-size: 16px; font-weight: 700; color: white; }
+  .notif-clear { font-size: 11px; color: var(--blue-light); cursor: pointer; }
+  .notif-item {
+    padding: 12px 16px; display: flex; gap: 10px; align-items: flex-start;
+    border-bottom: 1px solid rgba(255,255,255,0.04); cursor: pointer;
+    transition: background 0.15s;
+  }
+  .notif-item:hover { background: rgba(255,255,255,0.04); }
+  .notif-item:last-child { border-bottom: none; }
+  .ni-icon { font-size: 18px; flex-shrink: 0; }
+  .ni-msg { font-size: 12px; color: rgba(255,255,255,0.7); line-height: 1.4; }
+  .ni-time { font-size: 10px; color: rgba(255,255,255,0.3); margin-top: 2px; }
+  .ni-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--red); margin-top: 4px; flex-shrink: 0; }
+
+  /* misc */
+  .section-title-web {
+    font-family: 'Rajdhani', sans-serif; font-size: 24px; font-weight: 700;
+    color: white; margin-bottom: 8px; text-align: center;
+  }
+  .section-sub-web { font-size: 13px; color: rgba(255,255,255,0.4); text-align: center; margin-bottom: 28px; }
+
+  svg text { font-family: 'DM Sans', sans-serif; }
+
+  /* ===== SCROLLBAR ===== */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.15); border-radius: 3px; }
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav class="prototype-nav">
+  <div class="nav-logo"><div class="pulse-dot"></div> ResQNet</div>
+  <div class="nav-tabs">
+    <button class="nav-tab active" onclick="showTab('citizen')">📱 Citizen App</button>
+    <button class="nav-tab" onclick="showTab('volunteer')">🙋 Volunteer</button>
+    <button class="nav-tab" onclick="showTab('responder')">🚑 Responder</button>
+    <button class="nav-tab" onclick="showTab('admin')">🖥️ Admin Dashboard</button>
+    <button class="nav-tab" onclick="showTab('ai')">🤖 AI / NLP <span class="badge">3</span></button>
+  </div>
+  <div class="nav-live">LIVE</div>
+</nav>
+
+<!-- NOTIFICATION OVERLAY -->
+<div class="notif-overlay" id="notifPanel">
+  <div class="notif-header"><span class="notif-title">Notifications</span><span class="notif-clear">Mark all read</span></div>
+  <div class="notif-item"><div class="ni-dot"></div><div class="ni-icon">🚨</div><div><div class="ni-msg">New SOS: Flood victim trapped at Sector 12, N. Block</div><div class="ni-time">Just now</div></div></div>
+  <div class="notif-item"><div class="ni-dot"></div><div class="ni-icon">🤖</div><div><div class="ni-msg">AI flagged 3 critical medical cases for human review</div><div class="ni-time">2 min ago</div></div></div>
+  <div class="notif-item"><div class="ni-dot"></div><div class="ni-icon">✅</div><div><div class="ni-msg">Team Alpha confirmed delivery — 450 food packets</div><div class="ni-time">8 min ago</div></div></div>
+  <div class="notif-item"><div class="ni-icon">🗺️</div><div><div class="ni-msg">Route NH-48 blocked due to landslide. Alt route suggested.</div><div class="ni-time">14 min ago</div></div></div>
+  <div class="notif-item"><div class="ni-icon">🏥</div><div><div class="ni-msg">City Hospital Shelter at 87% capacity — rerouting civilians</div><div class="ni-time">22 min ago</div></div></div>
+</div>
+
+<!-- ===== CITIZEN TAB ===== -->
+<div id="tab-citizen" class="screens-container active">
+  <div class="mobile-section">
+    <div class="section-label">Citizen / User App — Mobile UI</div>
+    <div class="mobile-grid">
+
+      <!-- Screen 1: Home -->
+      <div>
+        <div style="font-family:'Rajdhani',sans-serif;color:rgba(255,255,255,0.5);font-size:12px;font-weight:600;letter-spacing:1px;text-align:center;margin-bottom:10px;">HOME SCREEN</div>
+        <div class="mobile-frame">
+          <div class="mobile-statusbar"><span>9:41</span><span>📶 🔋</span></div>
+          <div class="citizen-home">
+            <div class="ch-header">
+              <div class="ch-header-top">
+                <div><div class="ch-greeting">Good morning,</div><div class="ch-name">Arjun Kumar</div></div>
+                <div class="ch-notif" onclick="toggleNotif()">🔔</div>
+              </div>
+              <div class="ch-location">📍 Sector 14, Gurugram, Haryana</div>
+            </div>
+            <div class="sos-btn">
+              <div class="sos-circle">🆘</div>
+              <div class="sos-text">
+                <div class="sos-label">SOS EMERGENCY</div>
+                <div class="sos-sub">Tap and hold to send immediate alert</div>
+              </div>
+            </div>
+            <div class="quick-actions">
+              <div class="qa-card">
+                <div class="qa-icon">🚨</div>
+                <div class="qa-title">Report Emergency</div>
+                <div class="qa-sub">Photo, video or text</div>
+              </div>
+              <div class="qa-card">
+                <div class="qa-icon">📦</div>
+                <div class="qa-title">Request Resources</div>
+                <div class="qa-sub">Food, medicine, rescue</div>
+              </div>
+              <div class="qa-card">
+                <div class="qa-icon">🏥</div>
+                <div class="qa-title">Nearby Shelters</div>
+                <div class="qa-sub">3 shelters nearby</div>
+              </div>
+              <div class="qa-card">
+                <div class="qa-icon">📡</div>
+                <div class="qa-title">Live Alerts</div>
+                <div class="qa-sub"><span style="color:var(--red);font-weight:700;">● </span>7 active</div>
+              </div>
+            </div>
+            <div class="map-preview">
+              <div class="map-bg"></div>
+              <svg class="map-roads" viewBox="0 0 360 130" xmlns="http://www.w3.org/2000/svg">
+                <line x1="0" y1="65" x2="360" y2="65" stroke="white" stroke-width="4" opacity="0.3"/>
+                <line x1="180" y1="0" x2="180" y2="130" stroke="white" stroke-width="3" opacity="0.25"/>
+                <line x1="80" y1="0" x2="80" y2="130" stroke="white" stroke-width="2" opacity="0.15"/>
+                <line x1="0" y1="30" x2="360" y2="30" stroke="white" stroke-width="2" opacity="0.15"/>
+                <line x1="0" y1="100" x2="360" y2="100" stroke="white" stroke-width="2" opacity="0.15"/>
+                <line x1="260" y1="0" x2="260" y2="130" stroke="white" stroke-width="2" opacity="0.15"/>
+              </svg>
+              <div class="map-label">📍 Nearby Shelters</div>
+              <div class="shelter-pin pin-green" style="top:38px;left:90px;font-size:13px;">🏥</div>
+              <div class="shelter-pin pin-amber" style="top:70px;left:200px;font-size:13px;">🏕️</div>
+              <div class="shelter-pin pin-green" style="top:30px;left:280px;font-size:13px;">🏫</div>
+              <div class="shelter-pin pin-red" style="top:80px;left:130px;font-size:11px;">🆘</div>
+              <div class="map-legend">
+                <div class="legend-item"><div class="legend-dot" style="background:var(--green)"></div>Shelter</div>
+                <div class="legend-item"><div class="legend-dot" style="background:var(--red)"></div>SOS</div>
+              </div>
+            </div>
+            <div class="alerts-section">
+              <div class="alerts-title">🔴 Live Alerts</div>
+              <div class="alert-card">
+                <div class="alert-icon">🌊</div>
+                <div><div class="alert-msg">Flash flood warning: Avoid NH-48, sectors 11–14</div><div class="alert-time">3 min ago • Official</div></div>
+              </div>
+              <div class="alert-card" style="border-left-color:var(--amber)">
+                <div class="alert-icon">⚡</div>
+                <div><div class="alert-msg">Power outage: 6–8 hour restoration expected</div><div class="alert-time">18 min ago • Utility</div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Screen 2: Report Emergency -->
+      <div>
+        <div style="font-family:'Rajdhani',sans-serif;color:rgba(255,255,255,0.5);font-size:12px;font-weight:600;letter-spacing:1px;text-align:center;margin-bottom:10px;">REPORT EMERGENCY</div>
+        <div class="mobile-frame">
+          <div class="mobile-statusbar"><span>9:41</span><span>📶 🔋</span></div>
+          <div class="report-screen">
+            <div class="rs-header"><div class="back-btn">←</div><div class="rs-title">Report Emergency</div></div>
+            <div class="rs-body">
+              <div class="ai-detected">
+                <div class="ai-badge">AI</div>
+                <div>
+                  <div class="ai-text">Need type detected: <strong>Flood + Rescue</strong></div>
+                  <div class="ai-conf">Confidence 94% · Auto-filled location</div>
+                </div>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Describe the emergency</label>
+                <textarea class="form-input" rows="3" placeholder="Type here...">Water level rising fast in our building. 6 people trapped on 2nd floor. No electricity.</textarea>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Upload media</label>
+                <div class="media-upload">
+                  <div class="upload-btn"><div class="upload-icon">📷</div><div class="upload-label">Image</div></div>
+                  <div class="upload-btn"><div class="upload-icon">🎥</div><div class="upload-label">Video</div></div>
+                  <div class="upload-btn"><div class="upload-icon">🎤</div><div class="upload-label">Voice Note</div></div>
+                </div>
+              </div>
+              <div class="form-group">
+                <label class="form-label">AI-detected fields</label>
+                <div class="detected-fields">
+                  <div class="detected-field">
+                    <div class="df-label">Need Type</div>
+                    <div class="df-value">🚁 Rescue</div>
+                    <div class="df-auto">✦ AI detected</div>
+                  </div>
+                  <div class="detected-field">
+                    <div class="df-label">Urgency</div>
+                    <div class="df-value urgency-high">CRITICAL</div>
+                    <div class="df-auto">✦ AI detected</div>
+                  </div>
+                  <div class="detected-field" style="grid-column:1/-1">
+                    <div class="df-label">Location (GPS)</div>
+                    <div class="df-value" style="font-size:12px;">📍 Block C-7, Sector 14, Gurugram</div>
+                    <div class="df-auto">✦ Auto GPS</div>
+                  </div>
+                </div>
+              </div>
+              <button class="submit-btn">🚨 SUBMIT EMERGENCY REPORT</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Screen 3: Tracking -->
+      <div>
+        <div style="font-family:'Rajdhani',sans-serif;color:rgba(255,255,255,0.5);font-size:12px;font-weight:600;letter-spacing:1px;text-align:center;margin-bottom:10px;">REQUEST TRACKING</div>
+        <div class="mobile-frame">
+          <div class="mobile-statusbar"><span>9:41</span><span>📶 🔋</span></div>
+          <div class="track-screen">
+            <div class="track-header">
+              <div class="track-id">#RQ-2024-08471</div>
+              <div class="track-title">Flood Rescue — Block C-7</div>
+            </div>
+            <div style="padding:0 16px;">
+              <div class="track-status-banner">
+                <div class="status-row">
+                  <div class="status-current"><div class="status-dot"></div>Responder On the Way</div>
+                  <div class="eta-badge">ETA: 8 min</div>
+                </div>
+                <div style="display:flex;align-items:center;gap:0;">
+                  <div class="sp-step"><div class="sp-dot done">✓</div><div class="sp-label done">Submitted</div></div>
+                  <div class="sp-line done"></div>
+                  <div class="sp-step"><div class="sp-dot done">✓</div><div class="sp-label done">Verified</div></div>
+                  <div class="sp-line done"></div>
+                  <div class="sp-step"><div class="sp-dot done">✓</div><div class="sp-label done">Assigned</div></div>
+                  <div class="sp-line done"></div>
+                  <div class="sp-step"><div class="sp-dot active">→</div><div class="sp-label active">On Way</div></div>
+                  <div class="sp-line"></div>
+                  <div class="sp-step"><div class="sp-dot pending">✓</div><div class="sp-label">Done</div></div>
+                </div>
+              </div>
+            </div>
+            <div class="track-map">
+              <div style="width:100%;height:100%;background:linear-gradient(135deg,#b8d0e0,#c5dce8);"></div>
+              <svg style="position:absolute;top:0;left:0;width:100%;height:100%;" viewBox="0 0 328 160">
+                <line x1="0" y1="80" x2="328" y2="80" stroke="white" stroke-width="3" opacity="0.3"/>
+                <line x1="164" y1="0" x2="164" y2="160" stroke="white" stroke-width="2" opacity="0.2"/>
+                <line x1="80" y1="0" x2="80" y2="160" stroke="white" stroke-width="2" opacity="0.15"/>
+                <polyline points="60,110 100,80 200,70 250,90" stroke="#2979D5" stroke-width="3" fill="none" stroke-dasharray="6,3" opacity="0.9"/>
+                <circle cx="60" cy="110" r="10" fill="#E8192C" stroke="white" stroke-width="2"/>
+                <text x="60" y="114" text-anchor="middle" fill="white" font-size="9" font-weight="bold">YOU</text>
+                <rect x="220" y="82" width="55" height="20" rx="5" fill="#0A2463"/>
+                <text x="247" y="96" text-anchor="middle" fill="white" font-size="9" font-weight="bold">🚑 TEAM A</text>
+              </svg>
+            </div>
+            <div class="track-info">
+              <div class="responder-card">
+                <div class="responder-avatar">👮</div>
+                <div>
+                  <div class="responder-name">Rescue Team Alpha</div>
+                  <div class="responder-role">Flood Rescue Unit · 3 members</div>
+                </div>
+                <div class="responder-contact">📞</div>
+              </div>
+              <div style="background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.2);border-radius:10px;padding:10px 12px;font-size:12px;color:#0D9266;">
+                ✅ <strong>AI-verified critical case</strong> — prioritized ahead of 4 pending requests
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- ===== VOLUNTEER TAB ===== -->
+<div id="tab-volunteer" class="screens-container">
+  <div class="mobile-section">
+    <div class="section-label">Volunteer App Interface</div>
+    <div class="mobile-grid">
+      <div>
+        <div style="font-family:'Rajdhani',sans-serif;color:rgba(255,255,255,0.5);font-size:12px;font-weight:600;letter-spacing:1px;text-align:center;margin-bottom:10px;">TASK LIST</div>
+        <div class="mobile-frame">
+          <div class="mobile-statusbar"><span>9:41</span><span>📶 🔋</span></div>
+          <div class="vol-screen">
+            <div class="vol-header">
+              <div class="vol-title-area">
+                <div class="vol-role">Volunteer</div>
+                <div class="vol-name">Priya Mehta</div>
+              </div>
+              <div class="vol-stats">
+                <div class="vol-stat"><div class="vol-stat-n">12</div><div class="vol-stat-l">Completed</div></div>
+                <div class="vol-stat"><div class="vol-stat-n" style="color:var(--amber)">3</div><div class="vol-stat-l">Active</div></div>
+              </div>
+            </div>
+            <div class="vol-tabs">
+              <div class="vol-tab active">My Tasks (3)</div>
+              <div class="vol-tab">Available (8)</div>
+              <div class="vol-tab">History</div>
+            </div>
+            <div class="task-list">
+              <div class="task-card">
+                <div class="task-top">
+                  <div class="task-type-icon">🚁</div>
+                  <div class="task-urgency urgency-critical">CRITICAL</div>
+                </div>
+                <div class="task-title">Flood Rescue — 6 persons trapped</div>
+                <div class="task-loc">📍 Block C-7, Sector 14 · 1.2 km away</div>
+                <div class="task-meta">
+                  <div class="task-tag">Rescue</div>
+                  <div class="task-tag">Boat needed</div>
+                  <div class="task-tag">AI Priority 1</div>
+                </div>
+                <button class="accept-btn">✅ ACCEPT TASK</button>
+              </div>
+              <div class="task-card medium">
+                <div class="task-top">
+                  <div class="task-type-icon">🍱</div>
+                  <div class="task-urgency urgency-medium">MODERATE</div>
+                </div>
+                <div class="task-title">Food Distribution — Shelter B</div>
+                <div class="task-loc">📍 Community Hall, Sector 8 · 0.8 km</div>
+                <div class="task-meta">
+                  <div class="task-tag">Food & Water</div>
+                  <div class="task-tag">80 persons</div>
+                </div>
+                <button class="accept-btn" style="background:linear-gradient(135deg,#D97706,#B45309)">📦 ACCEPT TASK</button>
+              </div>
+              <div class="task-card low">
+                <div class="task-top">
+                  <div class="task-type-icon">🏥</div>
+                  <div class="task-urgency urgency-low">ROUTINE</div>
+                </div>
+                <div class="task-title">Medical Supply Run</div>
+                <div class="task-loc">📍 District Hospital to Camp 3 · 3.1 km</div>
+                <div class="task-meta">
+                  <div class="task-tag">Medical</div>
+                  <div class="task-tag">Vehicle required</div>
+                </div>
+                <button class="accept-btn" style="background:linear-gradient(135deg,var(--green),#047857)">🚗 ACCEPT TASK</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div style="font-family:'Rajdhani',sans-serif;color:rgba(255,255,255,0.5);font-size:12px;font-weight:600;letter-spacing:1px;text-align:center;margin-bottom:10px;">ACTIVE TASK — NAVIGATION</div>
+        <div class="mobile-frame">
+          <div class="mobile-statusbar"><span>9:41</span><span>📶 🔋</span></div>
+          <div style="background:#F0F5FF;">
+            <div style="background:linear-gradient(160deg,#0A2463,#1B5299);padding:14px 18px;color:white;">
+              <div style="font-size:11px;opacity:0.6">ACTIVE TASK · RESCUE</div>
+              <div style="font-family:'Rajdhani',sans-serif;font-size:18px;font-weight:700">Flood Rescue — Block C-7</div>
+            </div>
+            <div style="height:220px;background:linear-gradient(135deg,#b8d0e0,#c5dce8);position:relative;overflow:hidden;">
+              <svg style="position:absolute;width:100%;height:100%;" viewBox="0 0 360 220">
+                <line x1="0" y1="110" x2="360" y2="110" stroke="white" stroke-width="5" opacity="0.3"/>
+                <line x1="180" y1="0" x2="180" y2="220" stroke="white" stroke-width="3" opacity="0.2"/>
+                <line x1="90" y1="0" x2="90" y2="220" stroke="white" stroke-width="2" opacity="0.15"/>
+                <line x1="270" y1="0" x2="270" y2="220" stroke="white" stroke-width="2" opacity="0.15"/>
+                <line x1="0" y1="55" x2="360" y2="55" stroke="white" stroke-width="2" opacity="0.15"/>
+                <polyline points="290,170 290,110 90,110 90,50" stroke="#2979D5" stroke-width="4" fill="none" stroke-dasharray="8,4"/>
+                <circle cx="290" cy="170" r="12" fill="#0DAAAA" stroke="white" stroke-width="2"/>
+                <text x="290" y="174" text-anchor="middle" fill="white" font-size="9" font-weight="bold">ME</text>
+                <circle cx="90" cy="50" r="14" fill="#E8192C" stroke="white" stroke-width="2"/>
+                <text x="90" y="54" text-anchor="middle" fill="white" font-size="9" font-weight="bold">SOS</text>
+                <rect x="100" y="95" width="70" height="16" rx="4" fill="rgba(0,0,0,0.5)"/>
+                <text x="135" y="107" text-anchor="middle" fill="white" font-size="9">← Turn left</text>
+              </svg>
+              <div style="position:absolute;top:10px;left:12px;background:rgba(10,36,99,0.8);color:white;padding:5px 10px;border-radius:8px;font-size:11px;font-weight:600;">📍 Navigation Active</div>
+            </div>
+            <div style="background:#0A2463;padding:12px 16px;display:flex;align-items:center;gap:10px;color:white;">
+              <div style="font-size:28px;">↖</div>
+              <div><div style="font-size:13px;font-weight:600;">Turn left on Sector Rd 14A</div><div style="font-size:11px;opacity:0.6;">In 200m</div></div>
+              <div style="margin-left:auto;text-align:right;">
+                <div style="font-family:'Rajdhani',sans-serif;font-size:22px;font-weight:700;">7 min</div>
+                <div style="font-size:10px;opacity:0.6;">1.2 km</div>
+              </div>
+            </div>
+            <div style="padding:12px 14px;">
+              <div style="background:white;border-radius:12px;padding:12px 14px;box-shadow:var(--shadow-sm);margin-bottom:10px;">
+                <div style="font-size:11px;color:var(--gray-400);margin-bottom:6px;font-weight:600;text-transform:uppercase;">Update Status</div>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                  <button style="flex:1;padding:8px;border:1.5px solid var(--blue-light);border-radius:8px;background:var(--blue-pale);color:var(--blue);font-size:11px;font-weight:600;cursor:pointer;">🚗 On the way</button>
+                  <button style="flex:1;padding:8px;border:1.5px solid var(--green);border-radius:8px;background:rgba(16,185,129,0.1);color:var(--green);font-size:11px;font-weight:600;cursor:pointer;">✅ Arrived</button>
+                  <button style="flex:1;padding:8px;border:1.5px solid var(--gray-200);border-radius:8px;background:white;color:var(--gray-600);font-size:11px;font-weight:600;cursor:pointer;">🏁 Completed</button>
+                </div>
+              </div>
+              <div style="background:rgba(232,25,44,0.06);border:1px solid rgba(232,25,44,0.15);border-radius:10px;padding:10px 12px;font-size:12px;color:#9B1C2A;">
+                ⚠️ <strong>6 persons trapped</strong> · Request boat or inflatable raft
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== RESPONDER TAB ===== -->
+<div id="tab-responder" class="screens-container">
+  <div class="web-section">
+    <div class="section-title-web">Responder Dashboard</div>
+    <div class="section-sub-web">Tablet / Web — Field Commander View</div>
+    <div class="web-frame">
+      <div class="web-titlebar">
+        <div class="wb-dot" style="background:#FF5F57"></div>
+        <div class="wb-dot" style="background:#FFBD2E"></div>
+        <div class="wb-dot" style="background:#27C840"></div>
+        <div class="wb-url">resqnet.io/responder/dashboard</div>
+      </div>
+      <div class="resp-layout">
+        <div class="resp-sidebar">
+          <div class="resp-sidebar-header">
+            <div>
+              <div class="resp-sidebar-title">🚑 Team Alpha</div>
+              <div class="resp-sidebar-sub">Commander: Rahul Singh</div>
+            </div>
+          </div>
+          <div style="padding:12px 10px 6px;font-size:10px;color:rgba(255,255,255,0.3);font-weight:700;letter-spacing:1px;text-transform:uppercase;">Priority Tasks</div>
+          <div class="sidebar-tasks">
+            <div class="sidebar-task">
+              <div class="st-top"><span class="st-title">🚁 Flood Rescue C-7</span><span class="st-badge">P1</span></div>
+              <div class="st-loc">📍 Sector 14 · 1.2km</div>
+              <div class="st-meta"><span class="st-tag">Rescue</span><span class="st-tag">6 persons</span></div>
+            </div>
+            <div class="sidebar-task amber">
+              <div class="st-top"><span class="st-title">🏥 Medical Evacuation</span><span class="st-badge amb">P2</span></div>
+              <div class="st-loc">📍 Block D-12 · 2.4km</div>
+              <div class="st-meta"><span class="st-tag">Medical</span><span class="st-tag">Elderly</span></div>
+            </div>
+            <div class="sidebar-task green">
+              <div class="st-top"><span class="st-title">🍱 Food Distribution</span><span class="st-badge grn">P3</span></div>
+              <div class="st-loc">📍 Shelter B · 0.8km</div>
+              <div class="st-meta"><span class="st-tag">Food</span><span class="st-tag">80 pax</span></div>
+            </div>
+            <div class="sidebar-task amber">
+              <div class="st-top"><span class="st-title">💊 Medicine Supply</span><span class="st-badge amb">P4</span></div>
+              <div class="st-loc">📍 Camp 3 · 3.1km</div>
+              <div class="st-meta"><span class="st-tag">Medical</span></div>
+            </div>
+            <div style="padding:10px 2px 0;">
+              <div style="font-size:10px;color:rgba(255,255,255,0.3);font-weight:700;letter-spacing:1px;text-transform:uppercase;margin-bottom:8px;">Assigned Missions</div>
+              <div style="background:rgba(255,255,255,0.04);border-radius:8px;padding:10px;font-size:11px;color:rgba(255,255,255,0.6);">
+                <div style="margin-bottom:6px;">✅ <span style="color:var(--green)">Mission #1 Complete</span> — Debris clearance, NH-48</div>
+                <div style="margin-bottom:6px;">🔄 <span style="color:var(--amber)">Mission #2 Active</span> — Flood rescue Sec.14</div>
+                <div>⏳ <span style="color:rgba(255,255,255,0.4)">Mission #3 Pending</span> — Medical Camp setup</div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="resp-main">
+          <div class="resp-topbar">
+            <span class="resp-topbar-title">Live Operations Map</span>
+            <div style="display:flex;align-items:center;gap:6px;font-size:12px;color:rgba(255,255,255,0.6);">
+              <span style="width:8px;height:8px;background:var(--green);border-radius:50%;display:inline-block;"></span>Live
+            </div>
+            <div class="action-btns">
+              <button class="action-btn primary">Optimize Route</button>
+              <button class="action-btn secondary">Report Status</button>
+            </div>
+          </div>
+          <div class="resp-map-area">
+            <svg style="position:absolute;width:100%;height:100%;" viewBox="0 0 760 380" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid slice">
+              <!-- Map grid -->
+              <rect width="760" height="380" fill="url(#mapGrad)"/>
+              <defs>
+                <linearGradient id="mapGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" style="stop-color:#b8cfe0"/>
+                  <stop offset="100%" style="stop-color:#c5d8e8"/>
+                </linearGradient>
+              </defs>
+              <!-- Roads -->
+              <line x1="0" y1="190" x2="760" y2="190" stroke="white" stroke-width="6" opacity="0.35"/>
+              <line x1="380" y1="0" x2="380" y2="380" stroke="white" stroke-width="5" opacity="0.3"/>
+              <line x1="190" y1="0" x2="190" y2="380" stroke="white" stroke-width="3" opacity="0.2"/>
+              <line x1="570" y1="0" x2="570" y2="380" stroke="white" stroke-width="3" opacity="0.2"/>
+              <line x1="0" y1="95" x2="760" y2="95" stroke="white" stroke-width="3" opacity="0.2"/>
+              <line x1="0" y1="285" x2="760" y2="285" stroke="white" stroke-width="3" opacity="0.2"/>
+              <!-- Safe routes -->
+              <polyline points="100,290 100,190 380,190 380,95" stroke="#10B981" stroke-width="3" fill="none" stroke-dasharray="8,4" opacity="0.8"/>
+              <!-- Blocked route -->
+              <line x1="190" y1="190" x2="380" y2="190" stroke="#E8192C" stroke-width="4" opacity="0.7"/>
+              <text x="270" y="182" text-anchor="middle" fill="#E8192C" font-size="11" font-weight="bold">⛔ BLOCKED</text>
+              <!-- Alt route -->
+              <polyline points="190,190 190,95 380,95" stroke="#F59E0B" stroke-width="3" fill="none" stroke-dasharray="6,3" opacity="0.8"/>
+              <!-- Pins -->
+              <circle cx="100" cy="290" r="16" fill="#0DAAAA" stroke="white" stroke-width="2"/>
+              <text x="100" y="293" text-anchor="middle" fill="white" font-size="10" font-weight="bold">🚑</text>
+              <circle cx="380" cy="95" r="18" fill="#E8192C" stroke="white" stroke-width="2.5"/>
+              <text x="380" y="99" text-anchor="middle" fill="white" font-size="11" font-weight="bold">🆘</text>
+              <rect x="350" y="65" width="60" height="18" rx="5" fill="rgba(232,25,44,0.8)"/>
+              <text x="380" y="78" text-anchor="middle" fill="white" font-size="9" font-weight="bold">P1 RESCUE</text>
+              <circle cx="570" cy="285" r="15" fill="#E8192C" stroke="white" stroke-width="2"/>
+              <text x="570" y="288" text-anchor="middle" fill="white" font-size="10" font-weight="bold">🏥</text>
+              <circle cx="190" cy="285" r="14" fill="#10B981" stroke="white" stroke-width="2"/>
+              <text x="190" y="288" text-anchor="middle" fill="white" font-size="10" font-weight="bold">🏕️</text>
+            </svg>
+            <div class="map-overlay-panel">
+              <div class="map-panel-card">
+                <div class="mpc-title">Route Status</div>
+                <div class="route-item"><div class="route-dot route-safe"></div>NH-48 Alt · 2.1km</div>
+                <div class="route-item"><div class="route-dot route-blocked"></div>NH-48 Main · Blocked</div>
+                <div class="route-item"><div class="route-dot route-caution"></div>Sector Rd 8 · Caution</div>
+                <div class="route-item"><div class="route-dot route-safe"></div>Ring Rd · Clear</div>
+              </div>
+              <div class="map-panel-card">
+                <div class="mpc-title">AI Route Suggestion</div>
+                <div style="font-size:11px;color:var(--gray-800);line-height:1.5;">🤖 Recommended: Take <strong>NH-48 Alt</strong> via Sector 8. Saves <strong>4 min</strong> vs blocked main route.</div>
+                <button style="width:100%;background:var(--blue);color:white;border:none;border-radius:8px;padding:7px;font-size:11px;font-weight:600;cursor:pointer;margin-top:8px;">Apply Suggestion</button>
+              </div>
+            </div>
+          </div>
+          <div class="nav-panel">
+            <div class="nav-turn">↖</div>
+            <div><div class="nav-instruction">Turn left — Sector Road 14A</div><div class="nav-dist">In 200m · Then continue 800m</div></div>
+            <div class="nav-eta-box"><div class="nav-eta-time">7 min</div><div class="nav-eta-label">to destination</div></div>
+            <div class="action-btns" style="margin-left:16px;">
+              <button class="action-btn primary">✅ Arrived</button>
+              <button class="action-btn secondary">⚠️ Issue</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== ADMIN TAB ===== -->
+<div id="tab-admin" class="screens-container">
+  <div class="web-section">
+    <div class="section-title-web">Admin / Control Dashboard</div>
+    <div class="section-sub-web">Command Center — Full Situational Awareness</div>
+    <div class="web-frame">
+      <div class="web-titlebar">
+        <div class="wb-dot" style="background:#FF5F57"></div>
+        <div class="wb-dot" style="background:#FFBD2E"></div>
+        <div class="wb-dot" style="background:#27C840"></div>
+        <div class="wb-url">resqnet.io/admin/command-center</div>
+      </div>
+      <div class="admin-layout">
+        <div class="admin-sidebar">
+          <div class="admin-logo">
+            <div class="pulse-dot"></div> ResQNet
+          </div>
+          <div class="admin-nav">
+            <div class="admin-nav-item active"><span class="admin-nav-icon">📊</span>Dashboard</div>
+            <div class="admin-nav-item"><span class="admin-nav-icon">🗺️</span>Live Map</div>
+            <div class="admin-nav-item"><span class="admin-nav-icon">🚨</span>Incidents</div>
+            <div class="admin-nav-item"><span class="admin-nav-icon">👥</span>Teams</div>
+            <div class="admin-nav-item"><span class="admin-nav-icon">📦</span>Resources</div>
+            <div class="admin-nav-item"><span class="admin-nav-icon">🤖</span>AI Review</div>
+            <div class="admin-nav-item"><span class="admin-nav-icon">📈</span>Analytics</div>
+            <div class="admin-nav-item"><span class="admin-nav-icon">⚙️</span>Settings</div>
+          </div>
+          <div style="padding:12px;border-top:1px solid rgba(255,255,255,0.05);">
+            <div style="background:rgba(232,25,44,0.1);border:1px solid rgba(232,25,44,0.2);border-radius:10px;padding:10px;font-size:11px;color:rgba(255,255,255,0.7);">
+              <div style="color:var(--red-light);font-weight:700;margin-bottom:4px;">🔴 INCIDENT LEVEL 2</div>
+              Gurugram Flash Flood<br/>Active since 06:30 AM
+            </div>
+          </div>
+        </div>
+        <div class="admin-main">
+          <div class="admin-topbar">
+            <div class="admin-topbar-title">Command Center — Live View</div>
+            <div class="status-chip">Operations Active</div>
+            <div style="margin-left:auto;display:flex;gap:8px;">
+              <button class="ctrl-btn red" style="margin:0;padding:6px 12px;">🔴 Raise Alert Level</button>
+              <button class="ctrl-btn blue" style="margin:0;padding:6px 12px;" onclick="toggleNotif()">🔔 Notifications</button>
+            </div>
+          </div>
+          <div class="admin-content">
+            <div class="stats-grid">
+              <div class="stat-card">
+                <div class="stat-icon">📋</div>
+                <div class="stat-value">247</div>
+                <div class="stat-label">Total Requests</div>
+                <div class="stat-change stat-up">↑ +18 in last hour</div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-icon">🔴</div>
+                <div class="stat-value" style="color:var(--red-light)">84</div>
+                <div class="stat-label">Active Cases</div>
+                <div class="stat-change stat-down">12 critical priority</div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-icon">✅</div>
+                <div class="stat-value" style="color:var(--green)">139</div>
+                <div class="stat-label">Resolved</div>
+                <div class="stat-change stat-up">↑ 56% resolution rate</div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-icon">⏱️</div>
+                <div class="stat-value" style="color:var(--amber)">11m</div>
+                <div class="stat-label">Avg Response Time</div>
+                <div class="stat-change stat-up">↓ -3m vs yesterday</div>
+              </div>
+            </div>
+            <div class="admin-grid">
+              <div>
+                <div class="admin-map">
+                  <div class="admin-map-inner">
+                    <svg style="position:absolute;width:100%;height:100%;" viewBox="0 0 700 320" preserveAspectRatio="xMidYMid slice">
+                      <rect width="700" height="320" fill="url(#adminMapGrad)"/>
+                      <defs>
+                        <linearGradient id="adminMapGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                          <stop offset="0%" style="stop-color:#1a3060"/>
+                          <stop offset="100%" style="stop-color:#1e3a70"/>
+                        </linearGradient>
+                        <radialGradient id="heatspot1" cx="50%" cy="50%" r="50%">
+                          <stop offset="0%" style="stop-color:#E8192C;stop-opacity:0.35"/>
+                          <stop offset="100%" style="stop-color:#E8192C;stop-opacity:0"/>
+                        </radialGradient>
+                        <radialGradient id="heatspot2" cx="50%" cy="50%" r="50%">
+                          <stop offset="0%" style="stop-color:#F59E0B;stop-opacity:0.25"/>
+                          <stop offset="100%" style="stop-color:#F59E0B;stop-opacity:0"/>
+                        </radialGradient>
+                      </defs>
+                      <!-- Roads -->
+                      <line x1="0" y1="160" x2="700" y2="160" stroke="rgba(255,255,255,0.15)" stroke-width="4"/>
+                      <line x1="350" y1="0" x2="350" y2="320" stroke="rgba(255,255,255,0.12)" stroke-width="3"/>
+                      <line x1="175" y1="0" x2="175" y2="320" stroke="rgba(255,255,255,0.08)" stroke-width="2"/>
+                      <line x1="525" y1="0" x2="525" y2="320" stroke="rgba(255,255,255,0.08)" stroke-width="2"/>
+                      <line x1="0" y1="80" x2="700" y2="80" stroke="rgba(255,255,255,0.08)" stroke-width="2"/>
+                      <line x1="0" y1="240" x2="700" y2="240" stroke="rgba(255,255,255,0.08)" stroke-width="2"/>
+                      <!-- Heatmap blobs -->
+                      <ellipse cx="280" cy="130" rx="90" ry="70" fill="url(#heatspot1)"/>
+                      <ellipse cx="480" cy="220" rx="70" ry="50" fill="url(#heatspot2)"/>
+                      <!-- Safe route -->
+                      <polyline points="100,260 100,160 350,160 350,80" stroke="#10B981" stroke-width="2.5" fill="none" stroke-dasharray="8,4" opacity="0.8"/>
+                      <!-- Blocked -->
+                      <line x1="175" y1="160" x2="350" y2="160" stroke="#E8192C" stroke-width="3" opacity="0.8"/>
+                      <text x="260" y="150" fill="#E8192C" font-size="10" font-weight="bold" text-anchor="middle">⛔ BLOCKED</text>
+                      <!-- Incidents -->
+                      <circle cx="280" cy="130" r="14" fill="#E8192C" opacity="0.9" stroke="white" stroke-width="1.5"/>
+                      <text x="280" y="134" fill="white" font-size="10" text-anchor="middle" font-weight="bold">🆘</text>
+                      <circle cx="480" cy="220" r="12" fill="#F59E0B" opacity="0.9" stroke="white" stroke-width="1.5"/>
+                      <text x="480" y="224" fill="white" font-size="10" text-anchor="middle">⚠️</text>
+                      <circle cx="350" cy="80" r="12" fill="#E8192C" opacity="0.8" stroke="white" stroke-width="1.5"/>
+                      <text x="350" y="84" fill="white" font-size="10" text-anchor="middle">🆘</text>
+                      <!-- Responders -->
+                      <rect x="82" y="248" width="62" height="18" rx="5" fill="#0DAAAA"/>
+                      <text x="113" y="261" fill="white" font-size="9" font-weight="bold" text-anchor="middle">🚑 Team A</text>
+                      <rect x="520" y="140" width="62" height="18" rx="5" fill="#0DAAAA"/>
+                      <text x="551" y="153" fill="white" font-size="9" font-weight="bold" text-anchor="middle">🚒 Team B</text>
+                      <rect x="145" y="60" width="66" height="18" rx="5" fill="#0DAAAA"/>
+                      <text x="178" y="73" fill="white" font-size="9" font-weight="bold" text-anchor="middle">🚐 Team C</text>
+                      <!-- Shelters -->
+                      <rect x="580" y="270" width="68" height="18" rx="5" fill="#10B981"/>
+                      <text x="614" y="283" fill="white" font-size="9" font-weight="bold" text-anchor="middle">🏥 Shelter A</text>
+                      <rect x="30" y="70" width="68" height="18" rx="5" fill="#10B981"/>
+                      <text x="64" y="83" fill="white" font-size="9" font-weight="bold" text-anchor="middle">🏫 Shelter B</text>
+                    </svg>
+                    <div class="admin-map-title">🗺️ Live Incident Map</div>
+                    <div class="admin-map-legend">
+                      <div class="aml-item"><div class="aml-dot" style="background:var(--red)"></div>Incident</div>
+                      <div class="aml-item"><div class="aml-dot" style="background:var(--teal)"></div>Responder</div>
+                      <div class="aml-item"><div class="aml-dot" style="background:var(--green)"></div>Shelter</div>
+                      <div class="aml-item"><div class="aml-dot" style="background:#8B5CF6"></div>Heatzone</div>
+                    </div>
+                  </div>
+                </div>
+                <div class="chart-area">
+                  <div class="chart-title">📈 Response Time & Requests — Last 8 Hours</div>
+                  <div class="chart-bars">
+                    <div class="chart-bar-group"><div class="chart-bar" style="height:35%;background:var(--blue-light);opacity:0.7"></div><div class="chart-bar" style="height:20%;background:var(--green);opacity:0.7"></div></div>
+                    <div class="chart-bar-group"><div class="chart-bar" style="height:50%;background:var(--blue-light);opacity:0.7"></div><div class="chart-bar" style="height:35%;background:var(--green);opacity:0.7"></div></div>
+                    <div class="chart-bar-group"><div class="chart-bar" style="height:80%;background:var(--blue-light);opacity:0.9"></div><div class="chart-bar" style="height:55%;background:var(--green);opacity:0.9"></div></div>
+                    <div class="chart-bar-group"><div class="chart-bar" style="height:100%;background:var(--red);opacity:0.8"></div><div class="chart-bar" style="height:70%;background:var(--amber);opacity:0.8"></div></div>
+                    <div class="chart-bar-group"><div class="chart-bar" style="height:90%;background:var(--red);opacity:0.8"></div><div class="chart-bar" style="height:80%;background:var(--amber);opacity:0.8"></div></div>
+                    <div class="chart-bar-group"><div class="chart-bar" style="height:75%;background:var(--blue-light)"></div><div class="chart-bar" style="height:90%;background:var(--green)"></div></div>
+                    <div class="chart-bar-group"><div class="chart-bar" style="height:60%;background:var(--blue-light)"></div><div class="chart-bar" style="height:85%;background:var(--green)"></div></div>
+                    <div class="chart-bar-group"><div class="chart-bar" style="height:45%;background:var(--blue-light)"></div><div class="chart-bar" style="height:88%;background:var(--green)"></div></div>
+                  </div>
+                  <div class="chart-labels">
+                    <div class="chart-label">06:00</div><div class="chart-label">07:00</div>
+                    <div class="chart-label">08:00</div><div class="chart-label">09:00</div>
+                    <div class="chart-label">10:00</div><div class="chart-label">11:00</div>
+                    <div class="chart-label">12:00</div><div class="chart-label">Now</div>
+                  </div>
+                  <div style="display:flex;gap:16px;margin-top:8px;">
+                    <div style="display:flex;align-items:center;gap:5px;font-size:10px;color:rgba(255,255,255,0.4)"><div style="width:10px;height:10px;border-radius:2px;background:var(--blue-light)"></div>Requests</div>
+                    <div style="display:flex;align-items:center;gap:5px;font-size:10px;color:rgba(255,255,255,0.4)"><div style="width:10px;height:10px;border-radius:2px;background:var(--green)"></div>Resolved</div>
+                  </div>
+                </div>
+              </div>
+              <div class="right-panel">
+                <div class="resource-card">
+                  <div class="rc-title">📦 Resource Inventory</div>
+                  <div class="resource-item">
+                    <div class="ri-icon">🚑</div>
+                    <div><div class="ri-name">Ambulances</div><div class="ri-bar"><div class="ri-fill" style="width:75%"></div></div></div>
+                    <div style="text-align:right"><div class="ri-count">9</div><div class="ri-avail">/ 12 avail</div></div>
+                  </div>
+                  <div class="resource-item">
+                    <div class="ri-icon">🚤</div>
+                    <div><div class="ri-name">Rescue Boats</div><div class="ri-bar"><div class="ri-fill med" style="width:50%"></div></div></div>
+                    <div style="text-align:right"><div class="ri-count">3</div><div class="ri-avail">/ 6 avail</div></div>
+                  </div>
+                  <div class="resource-item">
+                    <div class="ri-icon">🍱</div>
+                    <div><div class="ri-name">Food Packets</div><div class="ri-bar"><div class="ri-fill low" style="width:28%"></div></div></div>
+                    <div style="text-align:right"><div class="ri-count" style="color:var(--red-light)">840</div><div class="ri-avail">/ 3000</div></div>
+                  </div>
+                  <div class="resource-item">
+                    <div class="ri-icon">💊</div>
+                    <div><div class="ri-name">Medical Kits</div><div class="ri-bar"><div class="ri-fill" style="width:62%"></div></div></div>
+                    <div style="text-align:right"><div class="ri-count">74</div><div class="ri-avail">/ 120</div></div>
+                  </div>
+                  <div class="resource-item">
+                    <div class="ri-icon">🚒</div>
+                    <div><div class="ri-name">Fire Trucks</div><div class="ri-bar"><div class="ri-fill" style="width:83%"></div></div></div>
+                    <div style="text-align:right"><div class="ri-count">5</div><div class="ri-avail">/ 6 avail</div></div>
+                  </div>
+                </div>
+                <div class="controls-card">
+                  <div class="rc-title">⚙️ Controls</div>
+                  <button class="ctrl-btn blue">👥 Assign New Team</button>
+                  <button class="ctrl-btn amber">⬆️ Override Priority</button>
+                  <button class="ctrl-btn green">✅ Approve AI Decisions (3)</button>
+                  <button class="ctrl-btn red">🚨 Broadcast Alert</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== AI/NLP TAB ===== -->
+<div id="tab-ai" class="screens-container">
+  <div class="web-section">
+    <div class="section-title-web">AI / NLP System Feedback</div>
+    <div class="section-sub-web">Real-time extraction · Confidence scoring · Human-in-the-loop override</div>
+    <div class="web-frame">
+      <div class="web-titlebar">
+        <div class="wb-dot" style="background:#FF5F57"></div>
+        <div class="wb-dot" style="background:#FFBD2E"></div>
+        <div class="wb-dot" style="background:#27C840"></div>
+        <div class="wb-url">resqnet.io/admin/ai-processing</div>
+      </div>
+      <div class="ai-web-layout">
+        <div class="ai-topbar">
+          <div class="ai-topbar-icon">🤖</div>
+          <div>
+            <div class="ai-topbar-title">AI Processing Queue</div>
+            <div class="ai-topbar-sub">NLP Engine v2.4 · ResQNet Intelligence Layer</div>
+          </div>
+          <div class="processing-banner">
+            <div class="proc-dot"></div>
+            <div class="proc-text">Processing 3 reports...</div>
+          </div>
+        </div>
+        <div class="ai-grid">
+          <!-- Card 1 -->
+          <div class="ai-report-card">
+            <div class="arc-header">
+              <div class="arc-id">#RPT-3847</div>
+              <div class="arc-status-badge status-verified">✓ VERIFIED</div>
+            </div>
+            <div class="arc-body">
+              <div class="raw-report">"Water is everywhere, my family is stuck, we need help immediately, can't get out, ground floor flooded"</div>
+              <div class="nlp-extractions">
+                <div class="nlp-row"><div class="nlp-label">Need Type</div><div class="nlp-tag tag-rescue">🚁 Rescue</div></div>
+                <div class="nlp-row"><div class="nlp-label">Urgency</div><div class="nlp-tag tag-critical">🔴 Critical</div></div>
+                <div class="nlp-row"><div class="nlp-label">Location</div><div class="nlp-value" style="font-size:12px;">📍 Block C-7, Sec 14 <span style="font-size:10px;color:var(--teal)">GPS</span></div></div>
+                <div class="nlp-row"><div class="nlp-label">Persons</div><div class="nlp-value">~4–6 trapped</div></div>
+              </div>
+              <div class="conf-bar-wrap">
+                <div class="conf-label">Confidence</div>
+                <div class="conf-bar"><div class="conf-fill conf-high" style="width:94%"></div></div>
+                <div class="conf-pct">94%</div>
+              </div>
+            </div>
+            <div class="override-section">
+              <div class="override-title">Human Override</div>
+              <div class="override-btns">
+                <button class="ov-btn ov-approve">✅ Confirm</button>
+                <button class="ov-btn ov-edit">✏️ Edit</button>
+                <button class="ov-btn ov-reject">✗ Reject</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Card 2 -->
+          <div class="ai-report-card">
+            <div class="arc-header">
+              <div class="arc-id">#RPT-3851</div>
+              <div class="arc-status-badge status-processing">⟳ PROCESSING</div>
+            </div>
+            <div class="arc-body">
+              <div class="raw-report">"Old man collapsed near the market, he looks very pale, needs doctor urgently, we don't have car"</div>
+              <div class="nlp-extractions">
+                <div class="nlp-row"><div class="nlp-label">Need Type</div><div class="nlp-tag tag-medical">🏥 Medical</div></div>
+                <div class="nlp-row"><div class="nlp-label">Urgency</div><div class="nlp-tag tag-critical">🔴 Critical</div></div>
+                <div class="nlp-row"><div class="nlp-label">Location</div><div class="nlp-value" style="font-size:12px;">📍 Near Sector 8 Market</div></div>
+                <div class="nlp-row"><div class="nlp-label">Special</div><div class="nlp-value" style="font-size:12px;color:var(--amber);">🚶 Elderly · No transport</div></div>
+              </div>
+              <div class="conf-bar-wrap">
+                <div class="conf-label">Confidence</div>
+                <div class="conf-bar"><div class="conf-fill conf-high" style="width:88%"></div></div>
+                <div class="conf-pct">88%</div>
+              </div>
+            </div>
+            <div class="override-section">
+              <div class="override-title">Human Override</div>
+              <div class="override-btns">
+                <button class="ov-btn ov-approve">✅ Confirm</button>
+                <button class="ov-btn ov-edit">✏️ Edit</button>
+                <button class="ov-btn ov-reject">✗ Reject</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Card 3 -->
+          <div class="ai-report-card">
+            <div class="arc-header">
+              <div class="arc-id">#RPT-3855</div>
+              <div class="arc-status-badge status-new">⚡ NEW</div>
+            </div>
+            <div class="arc-body">
+              <div class="raw-report">"We have 50 children and no food since morning, school building, water is okay but hungry"</div>
+              <div class="nlp-extractions">
+                <div class="nlp-row"><div class="nlp-label">Need Type</div><div class="nlp-tag tag-food">🍱 Food</div></div>
+                <div class="nlp-row"><div class="nlp-label">Urgency</div><div class="nlp-tag tag-moderate">🟡 Moderate</div></div>
+                <div class="nlp-row"><div class="nlp-label">Location</div><div class="nlp-value" style="font-size:12px;color:var(--amber)">📍 Unknown school — ⚠️ Low accuracy</div></div>
+                <div class="nlp-row"><div class="nlp-label">Count</div><div class="nlp-value">~50 children</div></div>
+              </div>
+              <div class="conf-bar-wrap">
+                <div class="conf-label">Confidence</div>
+                <div class="conf-bar"><div class="conf-fill conf-med" style="width:61%"></div></div>
+                <div class="conf-pct" style="color:var(--amber)">61%</div>
+              </div>
+            </div>
+            <div class="override-section">
+              <div class="override-title">Human Override — ⚠️ Location Verification Needed</div>
+              <div class="override-btns">
+                <button class="ov-btn ov-approve">✅ Confirm</button>
+                <button class="ov-btn ov-edit" style="background:rgba(245,158,11,0.15);color:var(--amber)">📍 Fix Location</button>
+                <button class="ov-btn ov-reject">✗ Reject</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Pipeline Flow -->
+        <div class="flow-section">
+          <div class="flow-title">End-to-End Intelligence Pipeline</div>
+          <div class="flow-pipeline">
+            <div class="flow-step">
+              <div class="flow-icon fi-red">🆘</div>
+              <div class="flow-name">Emergency<br/>Report</div>
+            </div>
+            <div class="flow-arrow">→</div>
+            <div class="flow-step">
+              <div class="flow-icon fi-blue">📥</div>
+              <div class="flow-name">Ingestion<br/>(Multi-modal)</div>
+            </div>
+            <div class="flow-arrow">→</div>
+            <div class="flow-step flow-step-active">
+              <div class="flow-icon fi-teal">🤖</div>
+              <div class="flow-name">NLP<br/>Extraction</div>
+            </div>
+            <div class="flow-arrow">→</div>
+            <div class="flow-step">
+              <div class="flow-icon fi-amber">📍</div>
+              <div class="flow-name">Geo-location<br/>Mapping</div>
+            </div>
+            <div class="flow-arrow">→</div>
+            <div class="flow-step">
+              <div class="flow-icon fi-red">⚡</div>
+              <div class="flow-name">Priority<br/>Scoring</div>
+            </div>
+            <div class="flow-arrow">→</div>
+            <div class="flow-step">
+              <div class="flow-icon fi-blue">👤</div>
+              <div class="flow-name">Human<br/>Review</div>
+            </div>
+            <div class="flow-arrow">→</div>
+            <div class="flow-step">
+              <div class="flow-icon fi-amber">📦</div>
+              <div class="flow-name">Resource<br/>Allocation</div>
+            </div>
+            <div class="flow-arrow">→</div>
+            <div class="flow-step">
+              <div class="flow-icon fi-green">🚑</div>
+              <div class="flow-name">Dispatch &<br/>Tracking</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="notif-overlay" id="notifPanel2"></div>
+
+<script>
+  function showTab(name) {
+    document.querySelectorAll('.screens-container').forEach(s => s.classList.remove('active'));
+    document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+    document.getElementById('tab-'+name).classList.add('active');
+    event.target.closest('.nav-tab').classList.add('active');
+  }
+
+  function toggleNotif() {
+    const p = document.getElementById('notifPanel');
+    p.classList.toggle('show');
+  }
+
+  document.addEventListener('click', function(e) {
+    const panel = document.getElementById('notifPanel');
+    if (!e.target.closest('.ch-notif') && !e.target.closest('.notif-overlay') && !e.target.closest('.ctrl-btn')) {
+      panel.classList.remove('show');
+    }
+  });
+</script>
+</body>
+</html>
